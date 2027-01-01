@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lesion-Aware TMS Dosing Prototype — In Silico Proposal</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#f0f4f8',
+              100: '#d9e2ec',
+              700: '#2C5282',
+              800: '#1A365D',
+              900: '#102a43',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #scene-container {
+      touch-action: none;
+    }
+    /* Large touch-friendly sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: #1a365d;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: #1a365d;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+    }
+    .accordion-content {
+      transition: max-height 0.28s ease-out, opacity 0.22s ease-out;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-12">
+
+  <div class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-3.5 space-y-4">
+
+    <!-- 1. Academic Disclaimer Banner -->
+    <div class="flex items-start gap-2.5 bg-amber-50 border border-amber-200/90 text-amber-900 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm shadow-sm">
+      <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
+      <p class="leading-snug">
+        <span class="font-semibold">Interactive Conceptual Prototype</span> — Illustrative Synthetic Data Only (Phase 1 in silico pipeline pending).
+      </p>
+    </div>
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h1 class="text-xl sm:text-3xl font-bold tracking-tight text-navy-800">
+          Lesion-Aware TMS Dosing Prototype
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+          Research Proposal (In Silico Prototype) · Individualised Stroke TMS Dosing &amp; CST Tractography
+        </p>
+      </div>
+      <span class="inline-flex items-center rounded-full bg-navy-50 border border-navy-100 px-3 py-1 text-[11px] sm:text-xs font-medium text-navy-800">
+        In Silico Proposal
+      </span>
+    </header>
+
+    <!-- 2. 3D Anatomical Viewport Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Top Bar: Interaction Mode Toggle & Camera Presets -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 px-3.5 sm:px-4 py-2.5 border-b border-slate-100 bg-slate-50/80">
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/80 border border-slate-300/60" role="group" aria-label="Interaction mode">
+          <button type="button" id="modeRotateBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+            Mode: Rotate Brain
+          </button>
+          <button type="button" id="modeDragBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+            Mode: Drag Coil
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-cam="front" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all">Front</button>
+          <button type="button" data-cam="lateral" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all">Left (M1)</button>
+          <button type="button" data-cam="top" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all">Top</button>
+          <button type="button" data-cam="reset" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all">Reset</button>
+          <span id="peakBadge" class="text-[11px] sm:text-xs font-semibold px-2.5 py-1 rounded-full bg-navy-50 text-navy-800 border border-navy-100 ml-1">
+            Peak: -- V/m
+          </span>
+        </div>
+      </div>
+
+      <!-- Three.js Canvas Container -->
+      <div id="scene-container" class="relative w-full h-[430px] sm:h-[520px] bg-slate-950">
+        <!-- Error fallback if WebGL or Three.js fails -->
+        <div id="webgl-error" class="hidden absolute inset-0 flex items-center justify-center p-6 text-center bg-slate-900 text-slate-100 text-sm">
+          <div class="max-w-md space-y-2">
+            <div class="font-semibold text-amber-400">3D View Unavailable</div>
+            <p id="webgl-error-msg" class="text-slate-300 text-xs leading-relaxed">
+              Unable to initialize WebGL 3D scene. Please check your connection and try reloading.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live CST Activation Readout inside viewport -->
+        <div class="pointer-events-none absolute top-2.5 right-3 bg-slate-900/80 backdrop-blur-sm px-2.5 py-1.5 rounded-xl border border-slate-700/70 text-[10px] sm:text-[11px] text-slate-100 space-y-0.5 text-right">
+          <div>L-CST Activation: <span id="hudLeftCst" class="font-bold text-cyan-300">--%</span></div>
+          <div>R-CST Activation: <span id="hudRightCst" class="font-bold text-slate-300">--%</span></div>
+        </div>
+
+        <!-- CST Activation Colorbar Legend inside viewport -->
+        <div class="pointer-events-none absolute top-2.5 left-3 bg-slate-900/80 backdrop-blur-sm px-2.5 py-1.5 rounded-xl border border-slate-700/70 text-[10px] text-slate-200 space-y-1">
+          <div class="font-semibold tracking-wide text-slate-100">CST Activation</div>
+          <div class="w-32 sm:w-44 h-2 rounded-full" style="background: linear-gradient(90deg, #475569 0%, #06b6d4 35%, #22c55e 65%, #facc15 80%, #f97316 92%, #ef4444 100%);"></div>
+          <div class="flex justify-between text-[9px] text-slate-400">
+            <span>Low</span><span>Mid</span><span>Supra</span><span>High</span>
+          </div>
+        </div>
+
+        <!-- Bottom mode hint -->
+        <div id="modeHint" class="pointer-events-none absolute bottom-2.5 left-3 text-[11px] text-slate-200 bg-slate-900/75 backdrop-blur-sm px-2.5 py-1 rounded-full border border-slate-700/60">
+          Mode: Rotate Brain — drag to orbit
+        </div>
+        <div class="pointer-events-none absolute bottom-2.5 right-3 text-[10px] text-cyan-200/95 bg-slate-900/75 backdrop-blur-sm px-2.5 py-1 rounded-full border border-cyan-500/30">
+          Decussation (~85% crossing)
+        </div>
+      </div>
+
+      <!-- 3-Mode Montage Selector Bar -->
+      <div class="px-3.5 sm:px-4 py-2.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1">Montage:</span>
+          <div class="inline-flex p-1 rounded-xl bg-slate-200/80 border border-slate-300/60" role="group" aria-label="Target montage">
+            <button type="button" data-montage="ipsi" class="montage-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+              Ipsilesional (Left M1)
+            </button>
+            <button type="button" data-montage="contra" class="montage-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+              Contralesional (Right M1)
+            </button>
+            <button type="button" data-montage="bilateral" class="montage-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+              Bilateral (Both M1)
+            </button>
+          </div>
+        </div>
+        <div id="activeCoilSelector" class="hidden flex items-center gap-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Coil:</span>
+          <button type="button" data-active-coil="left" class="active-coil-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all">Left</button>
+          <button type="button" data-active-coil="right" class="active-coil-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all">Right</button>
+        </div>
+      </div>
+
+      <!-- Layer Visibility Toggles -->
+      <div class="px-3.5 sm:px-4 py-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5 bg-white">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1">Layers:</span>
+        <button type="button" data-layer="cst" class="layer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all">CST Tracts</button>
+        <button type="button" data-layer="lesion" class="layer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all">Lesion Cavity</button>
+        <button type="button" data-layer="efield" class="layer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all">E-Field Heatmap</button>
+      </div>
+    </section>
+
+    <!-- 3. Probabilistic Dosing Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 flex flex-col justify-between">
+        <span class="text-[11px] sm:text-xs font-medium text-slate-500">Distortion Risk</span>
+        <div class="mt-2">
+          <span id="riskBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span> High
+          </span>
+        </div>
+        <p id="riskNote" class="text-[11px] text-slate-500 mt-2 leading-snug">
+          Fragmented cavity adjacent to left M1 &amp; CST.
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 flex flex-col justify-between">
+        <span class="text-[11px] sm:text-xs font-medium text-slate-500">Target Field T ± 90% PCE CI</span>
+        <div class="mt-2">
+          <span id="targetFieldVal" class="text-lg sm:text-xl font-bold text-navy-800">-- V/m</span>
+        </div>
+        <p id="targetFieldCI" class="text-[11px] text-slate-500 mt-1">
+          90% CI: [-- – --] V/m
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 flex flex-col justify-between">
+        <span class="text-[11px] sm:text-xs font-medium text-slate-500">Dosing Ratio R(x)</span>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+          <span id="ratioVal" class="text-lg sm:text-xl font-bold text-navy-800">--</span>
+          <span id="ratioStatus" class="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Admissible
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-1">
+          q₀.₉₅(O) / q₀.₀₅(T) · limit 1.45
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 flex flex-col justify-between">
+        <span class="text-[11px] sm:text-xs font-medium text-slate-500">Recommended I*</span>
+        <div class="mt-2">
+          <span id="recIntensityVal" class="text-lg sm:text-xl font-bold text-navy-800">--% MSO</span>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-1">
+          Model value · verify with RMT/MEP
+        </p>
+      </div>
+    </section>
+
+    <!-- 4. Lesion Presets & Coil Sliders -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Lesion Presets -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+          1. Stroke Lesion Preset (Left Hemisphere)
+        </h2>
+        <div class="space-y-2">
+          <button type="button" data-preset="deep" class="preset-btn w-full text-left p-3 rounded-xl border transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold">Deep Monolithic</span>
+              <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Low
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1 font-mono">β₀=1, β₁=0, β₂=0 · Isolated subcortical</p>
+          </button>
+
+          <button type="button" data-preset="irregular" class="preset-btn w-full text-left p-3 rounded-xl border transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold">Irregular Cortical</span>
+              <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Moderate
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1 font-mono">β₀=1, β₁=1, β₂=0 · Partial rim</p>
+          </button>
+
+          <button type="button" data-preset="fragmented" class="preset-btn w-full text-left p-3 rounded-xl border transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold">Fragmented with CSF Cavity</span>
+              <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> High
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1 font-mono">β₀=2, β₁=1, β₂=1 · Borders M1 &amp; CST</p>
+          </button>
+        </div>
+      </section>
+
+      <!-- Touch-friendly Sliders & Auto-Optimise -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between space-y-4">
+        <div class="space-y-3.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            2. Surface-Clamped Coil Controls
+          </h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="mlSlider" class="text-xs sm:text-sm font-medium text-slate-700">Offset ML (mm)</label>
+                <span id="mlValue" class="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded-md border border-navy-100">0 mm</span>
+              </div>
+              <input id="mlSlider" type="range" min="-18" max="12" step="1" value="0" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="apSlider" class="text-xs sm:text-sm font-medium text-slate-700">Offset AP (mm)</label>
+                <span id="apValue" class="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded-md border border-navy-100">0 mm</span>
+              </div>
+              <input id="apSlider" type="range" min="-25" max="25" step="1" value="0" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="angleSlider" class="text-xs sm:text-sm font-medium text-slate-700">Coil Angle (deg)</label>
+                <span id="angleValue" class="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded-md border border-navy-100">0°</span>
+              </div>
+              <input id="angleSlider" type="range" min="-45" max="45" step="1" value="0" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="msoSlider" class="text-xs sm:text-sm font-medium text-slate-700">Intensity (% MSO)</label>
+                <span id="msoValue" class="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded-md border border-navy-100">70%</span>
+              </div>
+              <input id="msoSlider" type="range" min="40" max="100" step="1" value="70" />
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <p class="text-xs text-slate-500 leading-snug">
+            Minimises <span class="font-mono text-slate-700">R(x)</span> strictly along the outer hemisphere dome.
+          </p>
+          <button id="autoOptBtn" type="button" class="shrink-0 inline-flex items-center justify-center gap-2 bg-navy-800 hover:bg-navy-700 active:scale-[0.98] text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-sm transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Auto-Optimise Coil (min R(x))
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 5. Collapsible TDA Metrics Panel -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <button id="tdaToggle" type="button" class="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-slate-50 transition-colors">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-navy-800">TDA Metrics (β₀, β₁, β₂, H, K)</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Descriptive</span>
+        </div>
+        <svg id="tdaChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      <div id="tdaContent" class="accordion-content border-t border-slate-100" style="max-height: 0px; opacity: 0;">
+        <div class="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] text-slate-500">β₀ (Components)</div>
+            <div id="tdaB0" class="font-bold text-navy-800 mt-1 font-mono">2</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] text-slate-500">β₁ (Tunnels)</div>
+            <div id="tdaB1" class="font-bold text-navy-800 mt-1 font-mono">1</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] text-slate-500">β₂ (Cavities)</div>
+            <div id="tdaB2" class="font-bold text-navy-800 mt-1 font-mono">1</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] text-slate-500">Mean Curvature H</div>
+            <div id="tdaCurvH" class="font-bold text-navy-800 mt-1 font-mono">0.42 mm⁻¹</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] text-slate-500">Gaussian Curvature K</div>
+            <div id="tdaCurvK" class="font-bold text-navy-800 mt-1 font-mono">-0.18 mm⁻²</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Collapsible Epistemic Status Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <button id="epiToggle" type="button" class="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-slate-50 transition-colors">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-navy-800">Epistemic Status Table</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-navy-50 text-navy-800">In Silico Proposal</span>
+        </div>
+        <svg id="epiChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      <div id="epiContent" class="accordion-content border-t border-slate-100" style="max-height: 0px; opacity: 0;">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-4">Screen Element</th>
+                <th class="py-2.5 px-4">Source</th>
+                <th class="py-2.5 px-4">Epistemic Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+              <tr>
+                <td class="py-2.5 px-4 font-medium text-navy-800">Electric field</td>
+                <td class="py-2.5 px-4">SimNIBS (finite elements)</td>
+                <td class="py-2.5 px-4">Computed under stated assumptions</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-4 font-medium text-navy-800">Confidence interval</td>
+                <td class="py-2.5 px-4">PCE / Monte Carlo</td>
+                <td class="py-2.5 px-4">Conditional on chosen conductivity priors</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-4 font-medium text-navy-800">Recommended position &amp; angle</td>
+                <td class="py-2.5 px-4">Minimisation of R(x)</td>
+                <td class="py-2.5 px-4">Model-derived optimum</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-4 font-medium text-navy-800">Recommended intensity</td>
+                <td class="py-2.5 px-4">I* from probabilistic criterion</td>
+                <td class="py-2.5 px-4">Model value, not a clinical dose</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-4 font-medium text-navy-800">Geometric &amp; topological metrics</td>
+                <td class="py-2.5 px-4">Mesh &amp; voxel mask analysis</td>
+                <td class="py-2.5 px-4">Descriptive; predictive value under test</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pt-1 pb-4">
+      Research Proposal (In Silico Prototype) · Illustrative Synthetic Data Only
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PRESETS = {
+        deep: {
+          risk: 'Low',
+          riskColor: 'emerald',
+          riskNote: 'Deep isolated subcortical lesion; minimal cortical E-field shift.',
+          betti: [1, 0, 0],
+          curvH: 0.14,
+          curvK: 0.06,
+          uncertaintyW: 0.09,
+          deflection: 0.12,
+          optML: 0,
+          optAP: 0,
+          optAngle: 0,
+          lobes: [{ pos: [-0.46, 0.34, 0.14], r: 0.27, scale: [1.1, 0.85, 1.0] }],
+          interruptCST: false
+        },
+        irregular: {
+          risk: 'Moderate',
+          riskColor: 'amber',
+          riskNote: 'Irregular perilesional boundary moderately bends local current.',
+          betti: [1, 1, 0],
+          curvH: 0.29,
+          curvK: -0.09,
+          uncertaintyW: 0.19,
+          deflection: 0.48,
+          optML: -6,
+          optAP: -9,
+          optAngle: 14,
+          lobes: [{ pos: [-0.74, 0.88, 0.42], r: 0.32, scale: [1.28, 0.72, 1.0] }],
+          interruptCST: true
+        },
+        fragmented: {
+          risk: 'High',
+          riskColor: 'rose',
+          riskNote: 'Fragmented CSF cavity borders left M1 & CST; strong field deflection.',
+          betti: [2, 1, 1],
+          curvH: 0.42,
+          curvK: -0.18,
+          uncertaintyW: 0.31,
+          deflection: 0.85,
+          optML: -10,
+          optAP: -14,
+          optAngle: 22,
+          lobes: [
+            { pos: [-0.66, 1.06, 0.32], r: 0.29, scale: [1.15, 0.72, 1.08] },
+            { pos: [-0.94, 0.78, -0.04], r: 0.22, scale: [1.0, 0.85, 0.9] }
+          ],
+          interruptCST: true
+        }
+      };
+
+      const state = {
+        preset: 'fragmented',
+        interactionMode: 'rotate',
+        montage: 'ipsi',
+        activeCoilSide: 'left',
+        coilStates: {
+          left: { mlMm: 0, apMm: 0, angleDeg: 0, msoPct: 70, customDir: null },
+          right: { mlMm: 0, apMm: 0, angleDeg: 0, msoPct: 70, customDir: null }
+        },
+        layers: {
+          cst: true,
+          lesion: true,
+          efield: true
+        },
+        tdaOpen: false,
+        epiOpen: false,
+        animating: false
+      };
+
+      // DOM elements
+      const container = document.getElementById('scene-container');
+      const errBox = document.getElementById('webgl-error');
+      const errMsg = document.getElementById('webgl-error-msg');
+      const modeRotateBtn = document.getElementById('modeRotateBtn');
+      const modeDragBtn = document.getElementById('modeDragBtn');
+      const modeHint = document.getElementById('modeHint');
+      const activeCoilSelector = document.getElementById('activeCoilSelector');
+      const hudLeftCst = document.getElementById('hudLeftCst');
+      const hudRightCst = document.getElementById('hudRightCst');
+      const mlSlider = document.getElementById('mlSlider');
+      const apSlider = document.getElementById('apSlider');
+      const angleSlider = document.getElementById('angleSlider');
+      const msoSlider = document.getElementById('msoSlider');
+      const mlValue = document.getElementById('mlValue');
+      const apValue = document.getElementById('apValue');
+      const angleValue = document.getElementById('angleValue');
+      const msoValue = document.getElementById('msoValue');
+      const autoOptBtn = document.getElementById('autoOptBtn');
+      const peakBadge = document.getElementById('peakBadge');
+      const riskBadge = document.getElementById('riskBadge');
+      const riskNote = document.getElementById('riskNote');
+      const targetFieldVal = document.getElementById('targetFieldVal');
+      const targetFieldCI = document.getElementById('targetFieldCI');
+      const ratioVal = document.getElementById('ratioVal');
+      const ratioStatus = document.getElementById('ratioStatus');
+      const recIntensityVal = document.getElementById('recIntensityVal');
+
+      function showError(msg) {
+        if (errMsg) errMsg.textContent = msg;
+        if (errBox) errBox.classList.remove('hidden');
+      }
+
+      if (typeof THREE === 'undefined') {
+        showError('Three.js failed to load from CDN. Please verify your internet connection.');
+        return;
+      }
+
+      // Three.js scene references
+      let scene, camera, renderer, controls;
+      let leftHemisphere, rightHemisphere, leftEnvelopeMesh, rightEnvelopeMesh;
+      let cstGroup, lesionGroup, leftCoilGroup, rightCoilGroup, m1MarkerLeft, m1MarkerRight;
+      let leftCstMeshes = [];
+      let rightCstMeshes = [];
+      let leftBasePositions, rightBasePositions;
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let isDraggingCoil = false;
+      let draggedSide = 'left';
+
+      // Envelope parameters for strict outer-surface clamping (no sagittal clipping)
+      const ENV_RADII = new THREE.Vector3(1.18, 1.38, 2.08);
+      const SCALP_CLEARANCE = 0.22;
+
+      function getEnvCenter(sideSign) {
+        return new THREE.Vector3(sideSign * 0.32, 0.36, 0.0);
+      }
+
+      function getClampedEnvelopePointAndNormal(sideSign, dirOrOffset) {
+        const center = getEnvCenter(sideSign);
+        let dir;
+        if (dirOrOffset instanceof THREE.Vector3) {
+          dir = dirOrOffset.clone().normalize();
+        } else {
+          const baseX = sideSign * (0.52 - (dirOrOffset.mlMm / 18) * 0.34);
+          const baseZ = 0.08 + (dirOrOffset.apMm / 25) * 0.56;
+          const baseY = 0.88 - Math.abs(Math.abs(baseX) - 0.52) * 0.12 - Math.abs(baseZ - 0.08) * 0.10;
+          dir = new THREE.Vector3(baseX, baseY, baseZ).normalize();
+        }
+
+        if (sideSign < 0) {
+          dir.x = Math.min(-0.22, Math.max(-0.96, dir.x));
+        } else {
+          dir.x = Math.max(0.22, Math.min(0.96, dir.x));
+        }
+        dir.y = Math.max(0.30, dir.y);
+        dir.z = Math.max(-0.78, Math.min(0.78, dir.z));
+        dir.normalize();
+
+        const point = new THREE.Vector3(
+          center.x + dir.x * ENV_RADII.x,
+          center.y + dir.y * ENV_RADII.y,
+          center.z + dir.z * ENV_RADII.z
+        );
+
+        if (sideSign < 0 && point.x > -0.28) point.x = -0.28;
+        if (sideSign > 0 && point.x < 0.28) point.x = 0.28;
+
+        const normal = new THREE.Vector3(
+          (point.x - center.x) / (ENV_RADII.x * ENV_RADII.x),
+          (point.y - center.y) / (ENV_RADII.y * ENV_RADII.y),
+          (point.z - center.z) / (ENV_RADII.z * ENV_RADII.z)
+        ).normalize();
+
+        return { point: point, normal: normal };
+      }
+
+      // Sculpt cerebral hemisphere with lobes and subtle gyri
+      function createHemisphereGeometry(sideSign) {
+        const geo = new THREE.SphereGeometry(1, 56, 44);
+        const pos = geo.attributes.position;
+
+        for (let i = 0; i < pos.count; i++) {
+          const nx = pos.getX(i);
+          const ny = pos.getY(i);
+          const nz = pos.getZ(i);
+
+          let x = sideSign > 0 ? Math.max(-0.08, nx * 1.18) + 0.14 : Math.min(0.08, nx * 1.18) - 0.14;
+          let y = ny * 1.28 + 0.35;
+          let z = nz * 1.98;
+
+          const temporalMask = Math.exp(-Math.pow((z - 0.12) / 0.85, 2)) *
+            Math.exp(-Math.pow((y + 0.25) / 0.52, 2)) *
+            (sideSign * nx > 0.25 ? 1 : 0);
+          x += sideSign * temporalMask * 0.28;
+          y -= temporalMask * 0.24;
+
+          const len = Math.sqrt(x * x + y * y + z * z) || 1;
+          const fold = (Math.sin(x * 6.8 + z * 4.5) * Math.cos(y * 6.2 - z * 3.8)) * 0.04;
+          const lateralWeight = Math.min(1, Math.max(0.15, sideSign * nx * 1.6));
+          x += (x / len) * fold * lateralWeight;
+          y += (y / len) * fold * lateralWeight;
+          z += (z / len) * fold * lateralWeight;
+
+          pos.setXYZ(i, x, y, z);
+        }
+
+        const colors = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++) {
+          colors[i * 3] = 0.72;
+          colors[i * 3 + 1] = 0.76;
+          colors[i * 3 + 2] = 0.82;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function createCerebellum() {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          roughness: 0.65,
+          transparent: true,
+          opacity: 0.42
+        });
+        [-0.52, 0.52].forEach(function (ox) {
+          const geo = new THREE.SphereGeometry(0.56, 30, 24);
+          geo.scale(1.05, 0.72, 0.82);
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(ox, -0.82, -1.16);
+          group.add(mesh);
+        });
+        return group;
+      }
+
+      function createBrainstem() {
+        const pts = [
+          new THREE.Vector2(0.20, -2.55),
+          new THREE.Vector2(0.22, -2.05),
+          new THREE.Vector2(0.26, -1.65),
+          new THREE.Vector2(0.30, -1.35),
+          new THREE.Vector2(0.43, -1.00),
+          new THREE.Vector2(0.32, -0.45),
+          new THREE.Vector2(0.21, -0.15)
+        ];
+        const geo = new THREE.LatheGeometry(pts, 24);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          roughness: 0.55,
+          transparent: true,
+          opacity: 0.36,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(0, 0, -0.34);
+        mesh.rotation.x = 0.10;
+        return mesh;
+      }
+
+      function getCstActivationColor(actPct) {
+        const c = new THREE.Color();
+        const e = new THREE.Color();
+        if (actPct < 30) {
+          const f = Math.max(0, actPct / 30);
+          c.setRGB(0.28 * (1 - f) + 0.08 * f, 0.33 * (1 - f) + 0.56 * f, 0.42 * (1 - f) + 0.72 * f);
+          e.setRGB(0.04, 0.12 * f, 0.22 * f);
+        } else if (actPct < 70) {
+          const f = (actPct - 30) / 40;
+          c.setRGB(0.02 * (1 - f) + 0.13 * f, 0.71 * (1 - f) + 0.77 * f, 0.83 * (1 - f) + 0.37 * f);
+          e.setRGB(0.01, 0.45 + 0.15 * f, 0.55 * (1 - f) + 0.18 * f);
+        } else if (actPct < 95) {
+          const f = (actPct - 70) / 25;
+          c.setRGB(0.13 * (1 - f) + 0.98 * f, 0.77 * (1 - f) + 0.80 * f, 0.37 * (1 - f) + 0.08 * f);
+          e.setRGB(0.15 + 0.55 * f, 0.55 + 0.15 * f, 0.08);
+        } else {
+          const f = Math.min(1, (actPct - 95) / 25);
+          c.setRGB(0.98 * (1 - f) + 0.94 * f, 0.45 * (1 - f) + 0.20 * f, 0.09 * (1 - f) + 0.18 * f);
+          e.setRGB(0.85, 0.25 * (1 - f) + 0.08 * f, 0.05);
+        }
+        return { color: c, emissive: e };
+      }
+
+      function rebuildCST() {
+        while (cstGroup.children.length > 0) {
+          const c = cstGroup.children.pop();
+          if (c.geometry) c.geometry.dispose();
+          if (c.material) c.material.dispose();
+        }
+        leftCstMeshes = [];
+        rightCstMeshes = [];
+        const p = PRESETS[state.preset];
+
+        function addBundle(sideSign, arr) {
+          const numFibers = 12;
+          for (let i = 0; i < numFibers; i++) {
+            const t = (i / (numFibers - 1)) * 2 - 1;
+            const startX = sideSign * (0.54 + t * 0.40);
+            const startY = 1.48 - Math.abs(t) * 0.30;
+            const startZ = 0.12 + Math.sin(i * 1.7) * 0.15;
+            const crossesOver = i >= 2; // ~85% cross contralaterally
+            const endX = crossesOver ? (-sideSign * (0.14 + t * 0.03)) : (sideSign * (0.14 + t * 0.02));
+
+            const curve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(startX, startY, startZ),
+              new THREE.Vector3(startX * 0.72, 0.96, startZ * 0.45),
+              new THREE.Vector3(sideSign * (0.30 + t * 0.06), 0.26, -0.08 + t * 0.04),
+              new THREE.Vector3(sideSign * (0.18 + t * 0.04), -0.68, -0.26),
+              new THREE.Vector3(sideSign * (0.12 + t * 0.02), -1.25, -0.32),
+              new THREE.Vector3(crossesOver ? (-sideSign * 0.02) : (sideSign * 0.13), -1.68, -0.36),
+              new THREE.Vector3(endX, -2.05, -0.40),
+              new THREE.Vector3(endX, -2.52, -0.43)
+            ]);
+
+            const tubeGeo = new THREE.TubeGeometry(curve, 36, 0.021, 7, false);
+            const mat = new THREE.MeshStandardMaterial({
+              color: 0x475569,
+              emissive: 0x0f172a,
+              emissiveIntensity: 0.7,
+              roughness: 0.28,
+              transparent: true,
+              opacity: 0.92
+            });
+            const mesh = new THREE.Mesh(tubeGeo, mat);
+            mesh.userData = { isAffected: (sideSign < 0) && p.interruptCST && i >= 5 && i <= 9 };
+            arr.push(mesh);
+            cstGroup.add(mesh);
+          }
+        }
+
+        addBundle(-1, leftCstMeshes);
+        addBundle(1, rightCstMeshes);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.28, 0.015, 8, 28),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+        );
+        ring.position.set(0, -1.68, -0.36);
+        ring.rotation.x = Math.PI / 2;
+        cstGroup.add(ring);
+      }
+
+      function rebuildLesion() {
+        while (lesionGroup.children.length > 0) {
+          const c = lesionGroup.children.pop();
+          if (c.geometry) c.geometry.dispose();
+          if (c.material) c.material.dispose();
+        }
+        const p = PRESETS[state.preset];
+        p.lobes.forEach(function (lobe) {
+          const geo = new THREE.SphereGeometry(lobe.r, 24, 20);
+          geo.scale(lobe.scale[0], lobe.scale[1], lobe.scale[2]);
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0xbe123c,
+            emissive: 0x881337,
+            emissiveIntensity: 0.5,
+            roughness: 0.28,
+            transparent: true,
+            opacity: 0.78
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(lobe.pos[0], lobe.pos[1], lobe.pos[2]);
+          lesionGroup.add(mesh);
+        });
+      }
+
+      // Unified Figure-of-8 TMS Coil Group (rigidly connected bridge & handle, zero gaps)
+      function buildUnifiedCoil() {
+        const group = new THREE.Group();
+        const housingMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.15 });
+        const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.45 });
+        const copperMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3, metalness: 0.65 });
+        const handleMat = new THREE.MeshStandardMaterial({ color: 0x1A365D, roughness: 0.42, metalness: 0.25 });
+
+        const leftLoop = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 14, 32), housingMat);
+        leftLoop.position.set(-0.32, 0, 0);
+        const rightLoop = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 14, 32), housingMat);
+        rightLoop.position.set(0.32, 0, 0);
+
+        const innerL = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 10, 24), copperMat);
+        innerL.position.set(-0.32, 0, 0.02);
+        const innerR = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 10, 24), copperMat);
+        innerR.position.set(0.32, 0, 0.02);
+
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.20), bridgeMat);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.22, 16), bridgeMat);
+        collar.position.set(0, -0.18, 0.02);
+
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.082, 0.92, 16), handleMat);
+        handle.position.set(0, -0.58, 0.02);
+
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), handleMat);
+        cap.position.set(0, -1.04, 0.02);
+
+        group.add(leftLoop, rightLoop, innerL, innerR, bridge, collar, handle, cap);
+        return group;
+      }
+
+      function setHeatColor(t, arr, idx) {
+        t = Math.max(0, Math.min(1, t));
+        let r, g, b;
+        if (t < 0.25) {
+          const f = t / 0.25;
+          r = 0.35 * (1 - f) + 0.01 * f;
+          g = 0.41 * (1 - f) + 0.52 * f;
+          b = 0.52 * (1 - f) + 0.78 * f;
+        } else if (t < 0.55) {
+          const f = (t - 0.25) / 0.30;
+          r = 0.01 * (1 - f) + 0.06 * f;
+          g = 0.52 * (1 - f) + 0.73 * f;
+          b = 0.78 * (1 - f) + 0.51 * f;
+        } else if (t < 0.80) {
+          const f = (t - 0.55) / 0.25;
+          r = 0.06 * (1 - f) + 0.96 * f;
+          g = 0.73 * (1 - f) + 0.62 * f;
+          b = 0.51 * (1 - f) + 0.04 * f;
+        } else {
+          const f = (t - 0.80) / 0.20;
+          r = 0.96 * (1 - f) + 0.94 * f;
+          g = 0.62 * (1 - f) + 0.27 * f;
+          b = 0.04 * (1 - f) + 0.27 * f;
+        }
+        arr[idx] = r;
+        arr[idx + 1] = g;
+        arr[idx + 2] = b;
+      }
+
+      function initThree() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1220);
+
+        const w = container.clientWidth || 360;
+        const h = container.clientHeight || 430;
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+        camera.position.set(-3.9, 2.2, 5.2);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 2.8;
+        controls.maxDistance = 12.0;
+        controls.target.set(0, -0.1, 0);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.68));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        keyLight.position.set(-6, 8, 6);
+        scene.add(keyLight);
+        const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+        fillLight.position.set(6, 3, -4);
+        scene.add(fillLight);
+
+        const leftGeo = createHemisphereGeometry(-1);
+        leftBasePositions = new Float32Array(leftGeo.attributes.position.array);
+        leftHemisphere = new THREE.Mesh(
+          leftGeo,
+          new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.48,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false
+          })
+        );
+        scene.add(leftHemisphere);
+
+        const rightGeo = createHemisphereGeometry(1);
+        rightBasePositions = new Float32Array(rightGeo.attributes.position.array);
+        rightHemisphere = new THREE.Mesh(
+          rightGeo,
+          new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.52,
+            transparent: true,
+            opacity: 0.28,
+            depthWrite: false
+          })
+        );
+        scene.add(rightHemisphere);
+
+        const envGeoL = new THREE.SphereGeometry(1, 28, 22);
+        envGeoL.scale(ENV_RADII.x, ENV_RADII.y, ENV_RADII.z);
+        leftEnvelopeMesh = new THREE.Mesh(envGeoL, new THREE.MeshBasicMaterial({ visible: false }));
+        leftEnvelopeMesh.position.copy(getEnvCenter(-1));
+        scene.add(leftEnvelopeMesh);
+
+        const envGeoR = new THREE.SphereGeometry(1, 28, 22);
+        envGeoR.scale(ENV_RADII.x, ENV_RADII.y, ENV_RADII.z);
+        rightEnvelopeMesh = new THREE.Mesh(envGeoR, new THREE.MeshBasicMaterial({ visible: false }));
+        rightEnvelopeMesh.position.copy(getEnvCenter(1));
+        scene.add(rightEnvelopeMesh);
+
+        scene.add(createCerebellum());
+        scene.add(createBrainstem());
+
+        const m1L = getClampedEnvelopePointAndNormal(-1, { mlMm: 0, apMm: 0 });
+        m1MarkerLeft = new THREE.Mesh(
+          new THREE.TorusGeometry(0.24, 0.024, 10, 28),
+          new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.8 })
+        );
+        m1MarkerLeft.position.copy(m1L.point).addScaledVector(m1L.normal, 0.02);
+        m1MarkerLeft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), m1L.normal);
+        scene.add(m1MarkerLeft);
+
+        const m1R = getClampedEnvelopePointAndNormal(1, { mlMm: 0, apMm: 0 });
+        m1MarkerRight = new THREE.Mesh(
+          new THREE.TorusGeometry(0.24, 0.024, 10, 28),
+          new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x3b82f6, emissiveIntensity: 0.7 })
+        );
+        m1MarkerRight.position.copy(m1R.point).addScaledVector(m1R.normal, 0.02);
+        m1MarkerRight.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), m1R.normal);
+        scene.add(m1MarkerRight);
+
+        cstGroup = new THREE.Group();
+        scene.add(cstGroup);
+        lesionGroup = new THREE.Group();
+        scene.add(lesionGroup);
+
+        leftCoilGroup = buildUnifiedCoil();
+        rightCoilGroup = buildUnifiedCoil();
+        scene.add(leftCoilGroup, rightCoilGroup);
+
+        rebuildLesion();
+        rebuildCST();
+        updateScene();
+      }
+
+      function computeHemisphereField(hemiMesh, basePositions, sideSign, coilState, active) {
+        const p = PRESETS[state.preset];
+        const envData = coilState.customDir
+          ? getClampedEnvelopePointAndNormal(sideSign, coilState.customDir)
+          : getClampedEnvelopePointAndNormal(sideSign, { mlMm: coilState.mlMm, apMm: coilState.apMm });
+
+        const surfPt = envData.point;
+        const normal = envData.normal;
+        const m1Pt = getClampedEnvelopePointAndNormal(sideSign, { mlMm: 0, apMm: 0 }).point;
+        const yawRad = (coilState.angleDeg * Math.PI) / 180;
+        const msoScale = coilState.msoPct / 70;
+
+        const colorAttr = hemiMesh.geometry.attributes.color;
+        const cArr = colorAttr.array;
+        const count = hemiMesh.geometry.attributes.position.count;
+
+        let peakE = 0;
+        let targetE = 0;
+        let offTargetMax = 0;
+
+        for (let i = 0; i < count; i++) {
+          const vx = basePositions[i * 3];
+          const vy = basePositions[i * 3 + 1];
+          const vz = basePositions[i * 3 + 2];
+          let e = 0;
+
+          if (active) {
+            const dCoil = Math.sqrt((vx - surfPt.x) ** 2 + (vy - surfPt.y) ** 2 + (vz - surfPt.z) ** 2);
+            e = 112 * msoScale * Math.exp(-(dCoil * dCoil) / (2 * 0.72 * 0.72));
+
+            if (sideSign < 0) {
+              let boost = 0;
+              for (let j = 0; j < p.lobes.length; j++) {
+                const lobe = p.lobes[j];
+                const dL = Math.sqrt((vx - lobe.pos[0]) ** 2 + (vy - lobe.pos[1]) ** 2 + (vz - lobe.pos[2]) ** 2);
+                boost += Math.exp(-Math.pow((dL - (lobe.r + 0.16)) / 0.24, 2)) * p.deflection;
+              }
+              e += e * boost * (0.95 + 0.25 * Math.sin(yawRad * 2));
+            }
+
+            if (e > peakE && vy > 0.2) peakE = e;
+            const dT = Math.sqrt((vx - m1Pt.x) ** 2 + (vy - m1Pt.y) ** 2 + (vz - m1Pt.z) ** 2);
+            if (dT < 0.30) targetE = Math.max(targetE, e);
+            else if (dT > 0.48 && e > offTargetMax) offTargetMax = e;
+          }
+
+          if (state.layers.efield && active) {
+            setHeatColor(e / 128, cArr, i * 3);
+          } else {
+            cArr[i * 3] = 0.72;
+            cArr[i * 3 + 1] = 0.76;
+            cArr[i * 3 + 2] = 0.82;
+          }
+        }
+        colorAttr.needsUpdate = true;
+
+        const distToM1 = surfPt.distanceTo(m1Pt);
+        const proxFactor = Math.exp(-(distToM1 * distToM1) / (2 * 0.65 * 0.65));
+        const orientFactor = 0.75 + 0.25 * Math.cos(yawRad * 1.4);
+        const lesionPenalty = sideSign < 0 ? (1 - p.deflection * 0.36) : 1.0;
+        const cstActPct = active
+          ? Math.max(0, Math.min(115, Math.round((coilState.msoPct / 70) * 88 * proxFactor * orientFactor * lesionPenalty)))
+          : 0;
+
+        return { surfPt: surfPt, normal: normal, peakE: peakE, targetE: targetE, offTargetMax: offTargetMax, cstActPct: cstActPct };
+      }
+
+      function updateScene() {
+        const p = PRESETS[state.preset];
+        const useLeft = state.montage === 'ipsi' || state.montage === 'bilateral';
+        const useRight = state.montage === 'contra' || state.montage === 'bilateral';
+
+        leftCoilGroup.visible = useLeft;
+        rightCoilGroup.visible = useRight;
+        m1MarkerLeft.visible = useLeft;
+        m1MarkerRight.visible = useRight;
+
+        const leftRes = computeHemisphereField(leftHemisphere, leftBasePositions, -1, state.coilStates.left, useLeft);
+        const rightRes = computeHemisphereField(rightHemisphere, rightBasePositions, 1, state.coilStates.right, useRight);
+
+        if (useLeft) {
+          leftCoilGroup.position.copy(leftRes.surfPt).addScaledVector(leftRes.normal, SCALP_CLEARANCE);
+          const qAlign = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), leftRes.normal);
+          const qYaw = new THREE.Quaternion().setFromAxisAngle(leftRes.normal, (state.coilStates.left.angleDeg * Math.PI) / 180);
+          leftCoilGroup.quaternion.copy(qYaw.multiply(qAlign));
+        }
+
+        if (useRight) {
+          rightCoilGroup.position.copy(rightRes.surfPt).addScaledVector(rightRes.normal, SCALP_CLEARANCE);
+          const qAlign = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), rightRes.normal);
+          const qYaw = new THREE.Quaternion().setFromAxisAngle(rightRes.normal, (state.coilStates.right.angleDeg * Math.PI) / 180);
+          rightCoilGroup.quaternion.copy(qYaw.multiply(qAlign));
+        }
+
+        // Dynamic real-time CST fiber color updates
+        const leftCol = getCstActivationColor(leftRes.cstActPct);
+        leftCstMeshes.forEach(function (m) {
+          if (m.userData.isAffected && p.interruptCST) {
+            m.material.color.setHex(0xf97316);
+            m.material.emissive.setHex(0xea580c);
+            m.material.emissiveIntensity = 0.85;
+          } else {
+            m.material.color.copy(leftCol.color);
+            m.material.emissive.copy(leftCol.emissive);
+            m.material.emissiveIntensity = 0.45 + (leftRes.cstActPct / 100) * 0.8;
+          }
+        });
+
+        const rightCol = getCstActivationColor(rightRes.cstActPct);
+        rightCstMeshes.forEach(function (m) {
+          m.material.color.copy(rightCol.color);
+          m.material.emissive.copy(rightCol.emissive);
+          m.material.emissiveIntensity = 0.45 + (rightRes.cstActPct / 100) * 0.8;
+        });
+
+        hudLeftCst.textContent = leftRes.cstActPct + '%';
+        hudRightCst.textContent = rightRes.cstActPct + '%';
+
+        cstGroup.visible = state.layers.cst;
+        lesionGroup.visible = state.layers.lesion;
+
+        const focusRes = state.montage === 'contra' ? rightRes : leftRes;
+        const isLesionedFocus = state.montage === 'ipsi' || (state.montage === 'bilateral' && state.activeCoilSide === 'left');
+        const activeCs = state.montage === 'contra'
+          ? state.coilStates.right
+          : (state.montage === 'bilateral' ? state.coilStates[state.activeCoilSide] : state.coilStates.left);
+
+        const wRel = isLesionedFocus ? p.uncertaintyW : 0.07;
+        const q05T = Math.max(10, focusRes.targetE - (focusRes.targetE * wRel) / 2);
+        const q95T = focusRes.targetE + (focusRes.targetE * wRel) / 2;
+        const q95O = focusRes.offTargetMax * (1 + wRel * 0.35);
+        const R = q95O / Math.max(1, q05T);
+        const recMSO = Math.min(100, Math.max(40, Math.round(75 / (Math.max(10, q05T) / (activeCs.msoPct / 100)))));
+
+        peakBadge.textContent = 'Peak: ' + Math.round(focusRes.peakE) + ' V/m';
+
+        const styles = {
+          emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          amber: 'bg-amber-50 text-amber-700 border-amber-200',
+          rose: 'bg-rose-50 text-rose-700 border-rose-200'
+        };
+        const dots = { emerald: 'bg-emerald-500', amber: 'bg-amber-500', rose: 'bg-rose-500' };
+        const badgeColor = isLesionedFocus ? p.riskColor : 'emerald';
+        riskBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ' + styles[badgeColor];
+        riskBadge.innerHTML = '<span class="w-2 h-2 rounded-full ' + dots[badgeColor] + '"></span> ' + (isLesionedFocus ? p.risk : 'Low (Intact)');
+        riskNote.textContent = isLesionedFocus ? p.riskNote : 'Intact contralesional hemisphere; minimal E-field distortion.';
+
+        targetFieldVal.textContent = Math.round(focusRes.targetE) + ' V/m';
+        targetFieldCI.textContent = '90% CI: [' + Math.round(q05T) + ' – ' + Math.round(q95T) + '] V/m';
+        ratioVal.textContent = R.toFixed(2);
+        if (R <= 1.45) {
+          ratioStatus.textContent = 'Admissible';
+          ratioStatus.className = 'text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        } else {
+          ratioStatus.textContent = 'Unreliable';
+          ratioStatus.className = 'text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+        }
+        recIntensityVal.textContent = recMSO + '% MSO';
+
+        document.getElementById('tdaB0').textContent = p.betti[0];
+        document.getElementById('tdaB1').textContent = p.betti[1];
+        document.getElementById('tdaB2').textContent = p.betti[2];
+        document.getElementById('tdaCurvH').textContent = p.curvH.toFixed(2) + ' mm⁻¹';
+        document.getElementById('tdaCurvK').textContent = p.curvK.toFixed(2) + ' mm⁻²';
+      }
+
+      function updatePointer(event) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const clientX = event.touches && event.touches.length ? event.touches[0].clientX : event.clientX;
+        const clientY = event.touches && event.touches.length ? event.touches[0].clientY : event.clientY;
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function dragCoilToPointer(event, isInitialDown) {
+        updatePointer(event);
+        raycaster.setFromCamera(pointer, camera);
+
+        const targets = [];
+        if (state.montage === 'ipsi' || state.montage === 'bilateral') targets.push(leftEnvelopeMesh);
+        if (state.montage === 'contra' || state.montage === 'bilateral') targets.push(rightEnvelopeMesh);
+
+        const hits = raycaster.intersectObjects(targets, false);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          const side = hit.object === leftEnvelopeMesh ? 'left' : 'right';
+          if (isInitialDown) draggedSide = side;
+          const activeSide = state.montage === 'bilateral' ? draggedSide : side;
+          const sideSign = activeSide === 'left' ? -1 : 1;
+          const dir = hit.point.clone().sub(getEnvCenter(sideSign)).normalize();
+
+          const cs = state.coilStates[activeSide];
+          cs.customDir = dir;
+          cs.mlMm = Math.round(Math.max(-18, Math.min(12, ((0.52 - sideSign * dir.x) / 0.34) * 18)));
+          cs.apMm = Math.round(Math.max(-25, Math.min(25, ((dir.z - 0.08) / 0.56) * 25)));
+          if (state.montage === 'bilateral') state.activeCoilSide = activeSide;
+          syncSliders();
+          syncButtons();
+          updateScene();
+        }
+      }
+
+      function bindInteractionEvents() {
+        const dom = renderer.domElement;
+        dom.addEventListener('pointerdown', function (e) {
+          if (state.interactionMode === 'drag') {
+            isDraggingCoil = true;
+            dragCoilToPointer(e, true);
+          }
+        });
+        dom.addEventListener('pointermove', function (e) {
+          if (state.interactionMode === 'drag' && isDraggingCoil) {
+            dragCoilToPointer(e, false);
+          }
+        });
+        window.addEventListener('pointerup', function () {
+          isDraggingCoil = false;
+        });
+      }
+
+      function setInteractionMode(mode) {
+        state.interactionMode = mode;
+        if (controls) controls.enabled = (mode === 'rotate');
+        if (mode === 'rotate') {
+          modeRotateBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-navy-800 text-white shadow-sm transition-all';
+          modeDragBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-all';
+          modeHint.textContent = 'Mode: Rotate Brain — drag to orbit';
+        } else {
+          modeDragBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-navy-800 text-white shadow-sm transition-all';
+          modeRotateBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-all';
+          modeHint.textContent = 'Mode: Drag Coil — slide over outer cortex';
+        }
+      }
+
+      function getCurrentSliderSide() {
+        if (state.montage === 'contra') return 'right';
+        if (state.montage === 'bilateral') return state.activeCoilSide;
+        return 'left';
+      }
+
+      function syncSliders() {
+        const cs = state.coilStates[getCurrentSliderSide()];
+        mlSlider.value = cs.mlMm;
+        apSlider.value = cs.apMm;
+        angleSlider.value = cs.angleDeg;
+        msoSlider.value = cs.msoPct;
+        mlValue.textContent = (cs.mlMm > 0 ? '+' : '') + cs.mlMm + ' mm';
+        apValue.textContent = (cs.apMm > 0 ? '+' : '') + cs.apMm + ' mm';
+        angleValue.textContent = (cs.angleDeg > 0 ? '+' : '') + cs.angleDeg + '°';
+        msoValue.textContent = cs.msoPct + '%';
+      }
+
+      function syncButtons() {
+        document.querySelectorAll('.montage-btn').forEach(function (btn) {
+          const active = btn.dataset.montage === state.montage;
+          btn.className = active
+            ? 'montage-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-navy-800 text-white shadow-sm transition-all'
+            : 'montage-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-all';
+        });
+        activeCoilSelector.classList.toggle('hidden', state.montage !== 'bilateral');
+        document.querySelectorAll('.active-coil-btn').forEach(function (btn) {
+          const active = btn.dataset.activeCoil === state.activeCoilSide;
+          btn.className = active
+            ? 'active-coil-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-navy-800 bg-navy-800 text-white transition-all'
+            : 'active-coil-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-all';
+        });
+        document.querySelectorAll('.preset-btn').forEach(function (btn) {
+          const active = btn.dataset.preset === state.preset;
+          btn.className = active
+            ? 'preset-btn w-full text-left p-3 rounded-xl border-2 border-navy-800 bg-navy-50/75 transition-all shadow-sm'
+            : 'preset-btn w-full text-left p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-all';
+        });
+        document.querySelectorAll('.layer-btn').forEach(function (btn) {
+          const active = state.layers[btn.dataset.layer];
+          btn.className = active
+            ? 'layer-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-navy-800 bg-navy-800 text-white transition-all'
+            : 'layer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-all';
+        });
+      }
+
+      function moveCamera(view) {
+        if (!camera) return;
+        const targets = {
+          front: [0, 0.35, 6.2],
+          lateral: [-5.6, 1.4, 0.2],
+          top: [-0.2, 6.2, 0.3],
+          reset: [-3.9, 2.2, 5.2]
+        };
+        const dest = targets[view] || targets.reset;
+        const start = [camera.position.x, camera.position.y, camera.position.z];
+        const t0 = performance.now();
+        function step(now) {
+          const t = Math.min(1, (now - t0) / 450);
+          const e = 1 - Math.pow(1 - t, 3);
+          camera.position.set(
+            start[0] + (dest[0] - start[0]) * e,
+            start[1] + (dest[1] - start[1]) * e,
+            start[2] + (dest[2] - start[2]) * e
+          );
+          if (t < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      function autoOptimise() {
+        if (state.animating) return;
+        state.animating = true;
+        const side = getCurrentSliderSide();
+        const cs = state.coilStates[side];
+        const p = PRESETS[state.preset];
+        const targetML = side === 'left' ? p.optML : 0;
+        const targetAP = side === 'left' ? p.optAP : 0;
+        const targetAngle = side === 'left' ? p.optAngle : 0;
+        const sML = cs.mlMm;
+        const sAP = cs.apMm;
+        const sAng = cs.angleDeg;
+        cs.customDir = null;
+
+        const t0 = performance.now();
+        function step(now) {
+          const t = Math.min(1, (now - t0) / 450);
+          const e = 1 - Math.pow(1 - t, 3);
+          cs.mlMm = Math.round(sML + (targetML - sML) * e);
+          cs.apMm = Math.round(sAP + (targetAP - sAP) * e);
+          cs.angleDeg = Math.round(sAng + (targetAngle - sAng) * e);
+          syncSliders();
+          updateScene();
+          if (t < 1) requestAnimationFrame(step);
+          else state.animating = false;
+        }
+        requestAnimationFrame(step);
+      }
+
+      function bindAccordion(toggleId, contentId, chevronId, key) {
+        document.getElementById(toggleId).addEventListener('click', function () {
+          state[key] = !state[key];
+          const el = document.getElementById(contentId);
+          const ch = document.getElementById(chevronId);
+          if (state[key]) {
+            el.style.maxHeight = el.scrollHeight + 'px';
+            el.style.opacity = '1';
+            ch.style.transform = 'rotate(180deg)';
+          } else {
+            el.style.maxHeight = '0px';
+            el.style.opacity = '0';
+            ch.style.transform = 'rotate(0deg)';
+          }
+        });
+      }
+
+      // Bind UI events
+      modeRotateBtn.addEventListener('click', function () { setInteractionMode('rotate'); });
+      modeDragBtn.addEventListener('click', function () { setInteractionMode('drag'); });
+
+      document.querySelectorAll('.montage-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.montage = btn.dataset.montage;
+          syncButtons();
+          syncSliders();
+          updateScene();
+        });
+      });
+
+      document.querySelectorAll('.active-coil-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.activeCoilSide = btn.dataset.activeCoil;
+          syncButtons();
+          syncSliders();
+          updateScene();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.preset = btn.dataset.preset;
+          syncButtons();
+          rebuildLesion();
+          rebuildCST();
+          updateScene();
+        });
+      });
+
+      document.querySelectorAll('.layer-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const l = btn.dataset.layer;
+          state.layers[l] = !state.layers[l];
+          syncButtons();
+          updateScene();
+        });
+      });
+
+      document.querySelectorAll('.cam-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () { moveCamera(btn.dataset.cam); });
+      });
+
+      mlSlider.addEventListener('input', function () {
+        const cs = state.coilStates[getCurrentSliderSide()];
+        cs.customDir = null;
+        cs.mlMm = Number(mlSlider.value);
+        syncSliders();
+        updateScene();
+      });
+
+      apSlider.addEventListener('input', function () {
+        const cs = state.coilStates[getCurrentSliderSide()];
+        cs.customDir = null;
+        cs.apMm = Number(apSlider.value);
+        syncSliders();
+        updateScene();
+      });
+
+      angleSlider.addEventListener('input', function () {
+        const cs = state.coilStates[getCurrentSliderSide()];
+        cs.angleDeg = Number(angleSlider.value);
+        syncSliders();
+        updateScene();
+      });
+
+      msoSlider.addEventListener('input', function () {
+        const cs = state.coilStates[getCurrentSliderSide()];
+        cs.msoPct = Number(msoSlider.value);
+        syncSliders();
+        updateScene();
+      });
+
+      autoOptBtn.addEventListener('click', autoOptimise);
+      bindAccordion('tdaToggle', 'tdaContent', 'tdaChevron', 'tdaOpen');
+      bindAccordion('epiToggle', 'epiContent', 'epiChevron', 'epiOpen');
+
+      window.addEventListener('resize', function () {
+        if (!renderer || !camera) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (controls) controls.update();
+        if (renderer && scene && camera) renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        try {
+          syncButtons();
+          syncSliders();
+          initThree();
+          bindInteractionEvents();
+          setInteractionMode('rotate');
+          animate();
+        } catch (err) {
+          showError('WebGL initialization error: ' + (err && err.message ? err.message : String(err)));
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
